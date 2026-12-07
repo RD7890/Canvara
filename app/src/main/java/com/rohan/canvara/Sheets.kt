@@ -63,11 +63,15 @@ fun SheetFrame(title: String, onClose: () -> Unit, tall: Boolean, content: @Comp
         contentAlignment = Alignment.BottomCenter,
     ) {
         Surface(
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            shape = RoundedCornerShape(topStart = 40.dp, topEnd = 14.dp),
             color = Pal.surface,
-            modifier = if (tall) Modifier.fillMaxWidth().fillMaxHeight(0.78f) else Modifier.fillMaxWidth(),
+            modifier = (if (tall) Modifier.fillMaxWidth().fillMaxHeight(0.78f) else Modifier.fillMaxWidth())
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { },
         ) {
-            Column(Modifier.padding(horizontal = 18.dp).padding(top = 14.dp, bottom = 22.dp)) {
+            Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 22.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(38.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Pal.line))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = Pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     IconBtn(UiPaths.CLOSE, onClose)
@@ -239,10 +243,11 @@ fun LayersPanel(vm: EditorViewModel, visible: Boolean, onClose: () -> Unit) {
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
             Surface(
-                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                color = Pal.surface,
+                shape = RoundedCornerShape(topStart = 36.dp, bottomStart = 14.dp, topEnd = 14.dp, bottomEnd = 36.dp),
+                color = Pal.surface.copy(alpha = 0.97f),
                 shadowElevation = 16.dp,
-                modifier = Modifier.width(290.dp).fillMaxHeight(0.72f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Pal.line),
+                modifier = Modifier.padding(end = 8.dp).width(280.dp).fillMaxHeight(0.6f),
             ) {
                 Column(Modifier.padding(top = 14.dp)) {
                     Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -361,7 +366,7 @@ fun ExportDialog(onClose: () -> Unit, onExport: (zip: Boolean, scale: Float) -> 
                         .clickable { onExport(true, scale) }
                         .padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Save ZIP  (PNG + HTML + fonts)", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Save ZIP  (PNG + HTML + fonts)", color = Pal.bg, fontWeight = FontWeight.SemiBold) }
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -372,7 +377,7 @@ fun ExportDialog(onClose: () -> Unit, onExport: (zip: Boolean, scale: Float) -> 
                     contentAlignment = Alignment.Center,
                 ) { Text("Save PNG only", color = Pal.text, fontWeight = FontWeight.Medium) }
                 Text(
-                    "HTML is a standalone page (inline SVG) next to your PNG. Imported fonts are copied to a fonts folder in the ZIP.",
+                    "The HTML is a full-screen page: the design fills the whole browser window with no margins or frame. Imported fonts are copied to a fonts folder in the ZIP.",
                     color = Pal.dim,
                     fontSize = 11.sp,
                 )
@@ -403,6 +408,7 @@ fun BoardDialog(vm: EditorViewModel, onAbout: () -> Unit, onClose: () -> Unit) {
                     }
                 }
                 ColorRow("Background", vm.board.color) { vm.setBoardColor(it) }
+                SwitchRow("Smart guides & snapping", vm.snapEnabled) { vm.snapEnabled = it }
                 Text(
                     "About & licenses",
                     color = Pal.dim,
@@ -418,7 +424,7 @@ fun BoardDialog(vm: EditorViewModel, onAbout: () -> Unit, onClose: () -> Unit) {
                         .clickable(onClick = onClose)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Done", color = Pal.bg, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

@@ -9,11 +9,16 @@ shadows, outlines, groups, layers. Exports PNG + standalone HTML (inline SVG) + 
 - Outline (colour + width) and fill (solid or 2-colour gradient with angle).
 - Text: edit, import your own .ttf/.otf font, resize/rotate on canvas, line-height slider, letter spacing, alignment.
 - Icons: Phosphor + Font Awesome Free (downloaded at build time) + a small built-in Basic pack.
-- Groups: **long-press the Group button**, tap the items you want, press Group (or the Group chip at the top).
+- Groups: **long-press the Group tool in the orbit dial**, tap the items you want, press Group (or the Group chip at the top).
   Tap Ungroup (same button) while a group is selected to undo.
 - Layers panel (visibility, lock, tap to select, group rows), Arrange tab (z-order, duplicate, centre, rename).
 - Undo / redo, autosave, pinch-zoom and pan.
-- Export: PNG (1x/2x/3x) or ZIP = design.png + design.html + fonts/.
+- **Smart guides**: dragging snaps to the artboard edges/centre and to other items' edges/centres, with live pink guide lines
+  (toggle in the canvas size menu).
+- **Orbit UI**: tools live in a thumb-corner dial (bottom right) instead of a bottom bar; the style card floats and the canvas
+  glides so your selection is never hidden behind it. UI fades away while you drag.
+- Animated splash screen.
+- Export: PNG (1x/2x/3x) or ZIP = design.png + design.html + fonts/. The HTML is full-screen (no margins or frame).
 
 ## Gestures
 Tap = select (tap a grouped item selects the group) - Double-tap = select just that item (text: edit) -

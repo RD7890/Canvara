@@ -114,7 +114,7 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick
     ) {
         Text(
             text,
-            color = if (selected) Color.White else Pal.text,
+            color = if (selected) Pal.bg else Pal.text,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
         )
@@ -343,7 +343,7 @@ fun ColorPickerDialog(initial: Int, onChange: (Int) -> Unit, onClose: () -> Unit
                         .clickable(onClick = onClose)
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Done", color = Pal.bg, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

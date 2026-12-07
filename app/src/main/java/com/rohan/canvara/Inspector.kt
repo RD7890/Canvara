@@ -1,6 +1,20 @@
 package com.rohan.canvara
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,58 +47,135 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.max
 import kotlin.math.min
 
+private val CardShape = RoundedCornerShape(topStart = 38.dp, topEnd = 14.dp, bottomStart = 22.dp, bottomEnd = 30.dp)
+
 @Composable
-fun Inspector(vm: EditorViewModel, onClose: () -> Unit, onImportFont: () -> Unit) {
+fun Inspector(
+    vm: EditorViewModel,
+    onClose: () -> Unit,
+    onImportFont: () -> Unit,
+    maxContent: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
     val p = vm.primary ?: return
     val single = vm.selection.size == 1
     val isText = single && p.kind == Kind.TEXT
 
+    // key, label, icon
     val tabs = buildList {
-        if (isText) add("Text")
-        add("Fill")
-        add("Outline")
-        add("Shadow")
-        if (p.kind != Kind.TEXT && p.kind != Kind.ICON) add("Shape")
-        if (single) add("Layout")
-        add("Arrange")
+        if (isText) add(Triple("Text", "Text", UiPaths.TEXT))
+        add(Triple("Fill", "Fill", UiPaths.FILL_DROP))
+        add(Triple("Outline", "Outline", UiPaths.OUTLINE_SQ))
+        add(Triple("Shadow", "Shadow", UiPaths.SHADOW))
+        if (p.kind != Kind.TEXT && p.kind != Kind.ICON) add(Triple("Shape", "Shape", UiPaths.HEX))
+        if (single) add(Triple("Layout", "Layout", UiPaths.SCALE))
+        add(Triple("Arrange", "Arrange", UiPaths.LAYERS))
     }
     var tab by remember { mutableStateOf("Fill") }
-    val activeTab = if (tab in tabs) tab else tabs.first()
+    val activeTab = if (tabs.any { it.first == tab }) tab else tabs.first().first
+    var dragAcc by remember { mutableStateOf(0f) }
 
     Surface(
-        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-        color = Pal.surface,
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth(),
+        shape = CardShape,
+        color = Pal.surface.copy(alpha = 0.97f),
+        shadowElevation = 18.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Pal.line),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(top = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    tabs.forEach { t -> Chip(t, t == activeTab) { tab = t } }
+        Column(Modifier.padding(top = 6.dp)) {
+            // grab handle: drag down to tuck the card away
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(18.dp)
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragStart = { dragAcc = 0f },
+                            onDragEnd = { if (dragAcc > 24f) onClose() },
+                            onVerticalDrag = { _, dy -> dragAcc += dy },
+                        )
+                    }
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.width(38.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Pal.line))
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEach { (key, label, icon) ->
+                    TabPill(icon, label, key == activeTab) { tab = key }
                 }
-                IconBtn(UiPaths.CHEVRON_DOWN, onClose)
             }
             Column(
                 Modifier
-                    .heightIn(max = 300.dp)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
+                    .heightIn(max = maxContent)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                when (activeTab) {
-                    "Text" -> TextTab(vm, p, onImportFont)
-                    "Fill" -> FillTab(vm, p)
-                    "Outline" -> OutlineTab(vm, p)
-                    "Shadow" -> ShadowTab(vm, p)
-                    "Shape" -> ShapeTab(vm, p)
-                    "Layout" -> LayoutTab(vm, p)
-                    else -> ArrangeTab(vm, p)
+                Crossfade(targetState = activeTab, animationSpec = tween(160), label = "tab") { t ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        when (t) {
+                            "Text" -> TextTab(vm, p, onImportFont)
+                            "Fill" -> FillTab(vm, p)
+                            "Outline" -> OutlineTab(vm, p)
+                            "Shadow" -> ShadowTab(vm, p)
+                            "Shape" -> ShapeTab(vm, p)
+                            "Layout" -> LayoutTab(vm, p)
+                            else -> ArrangeTab(vm, p)
+                        }
+                    }
                 }
                 Box(Modifier.padding(bottom = 6.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun TabPill(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) Pal.accent else Pal.surface2, tween(220), label = "tabBg")
+    val fg by animateColorAsState(if (selected) Pal.bg else Pal.text, tween(220), label = "tabFg")
+    Row(
+        Modifier
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
+            .clip(RoundedCornerShape(if (selected) 18.dp else 50.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        UiIcon(icon, fg, 20.dp)
+        if (selected) {
+            Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 7.dp))
+        }
+    }
+}
+
+@Composable
+fun SwatchRow(current: Int, onPick: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SWATCHES.forEach { c ->
+            val on = c == current
+            Box(
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .background(Color(c))
+                    .border(if (on) 2.5.dp else 1.dp, if (on) Pal.accent2 else Pal.line, CircleShape)
+                    .clickable { onPick(c) },
+            )
         }
     }
 }
@@ -94,6 +185,7 @@ private fun FillTab(vm: EditorViewModel, p: Node) {
     if (p.kind != Kind.TEXT) {
         SwitchRow("Fill", p.fill.enabled) { on -> vm.edit("fill.on") { it.copy(fill = it.fill.copy(enabled = on)) } }
     }
+    SwatchRow(p.fill.color) { c -> vm.edit("fill.c") { it.copy(fill = it.fill.copy(color = c)) } }
     ColorRow(if (p.fill.gradient) "Color 1" else "Color", p.fill.color) { c ->
         vm.edit("fill.c") { it.copy(fill = it.fill.copy(color = c)) }
     }

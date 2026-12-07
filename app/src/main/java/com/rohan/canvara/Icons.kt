@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
@@ -28,10 +29,13 @@ object Pal {
     val line = Color(0xFF2C3242)
     val text = Color(0xFFE9ECF5)
     val dim = Color(0xFF8D94A8)
-    val accent = Color(0xFF8B5CF6)
-    val accent2 = Color(0xFFEC4899)
+    val accent = Color(0xFF00BEAC)
+    val accent2 = Color(0xFF63DCD0)
     val danger = Color(0xFFF87171)
-    val grad = Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF9333EA), Color(0xFFEC4899)))
+    val guide = Color(0xFFFF3D81)
+    val mint = Color(0xFFB8F4EE)
+    val deep = Color(0xFF006064)
+    val grad: Brush = SolidColor(accent)
 }
 
 @Composable
@@ -39,7 +43,7 @@ fun CanvaraTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = Pal.accent,
-            onPrimary = Color.White,
+            onPrimary = Pal.bg,
             secondary = Pal.accent2,
             background = Pal.bg,
             surface = Pal.surface,
@@ -81,6 +85,11 @@ object UiPaths {
     const val ALIGN_V = "M3 12h18M8 7v10h8V7z"
     const val RENAME = "M4 20h4L19 9l-4-4L4 16zM13 7l4 4"
     const val UNGROUP = "M4 4h7v7H4zM13 13h7v7h-7z"
+    const val FILL_DROP = "M12 3C9 7.5 6 10.5 6 14.5a6 6 0 0 0 12 0C18 10.5 15 7.5 12 3z"
+    const val OUTLINE_SQ = "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
+    const val SHADOW = "M4 4h11v11H4zM9 19h11V9"
+    const val HEX = "M12 3l8 4.5v9L12 21l-8-4.5v-9z"
+    const val SCALE = "M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"
 
     /** Phosphor "shapes" (bold), 256 grid, MIT (c) Phosphor Icons. */
     const val PH_SHAPES =

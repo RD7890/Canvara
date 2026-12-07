@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.Canvara" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/canvara_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- System splash: plain app-coloured screen, so the in-app animated splash takes over seamlessly -->
+        <item name="android:windowSplashScreenBackground">@color/canvara_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/canvara_bg</item>
+    </style>
+</resources>

@@ -29,6 +29,16 @@ sealed class Hit {
 
 private data class Snap(val nodes: List<Node>, val board: Artboard)
 
+/** A smart-guide line in world coordinates. vertical = line at x = pos, spanning y from..to. */
+class Guide(val vertical: Boolean, val pos: Float, val from: Float, val to: Float)
+
+private class Bounds(val l: Float, val t: Float, val r: Float, val b: Float) {
+    val cx get() = (l + r) / 2f
+    val cy get() = (t + b) / 2f
+}
+
+private class SnapTarget(val pos: Float, val box: Bounds)
+
 class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var nodes by mutableStateOf<List<Node>>(emptyList())
         private set
@@ -50,6 +60,24 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     var editTextId by mutableStateOf<Long?>(null)
     var fonts by mutableStateOf<List<String>>(emptyList())
         private set
+
+    /** True while an item is being dragged / resized / rotated (UI fades out of the way). */
+    var interacting by mutableStateOf(false)
+        private set
+    var guides by mutableStateOf<List<Guide>>(emptyList())
+        private set
+    var snapEnabled by mutableStateOf(true)
+
+    /** Pixels of the screen covered by always-on UI at the top / bottom (used by fit). */
+    var topPad by mutableFloatStateOf(0f)
+        private set
+    var bottomPad by mutableFloatStateOf(0f)
+        private set
+    /** Pixels covered at the bottom by the style card while it is open (0 when closed). */
+    var panelPad by mutableFloatStateOf(0f)
+    private var userMoved = false
+    private var dragStart: Map<Long, Node> = emptyMap()
+    private var dragRaw = Offset.Zero
 
     var density = 1f
     var lastTapTime = 0L
@@ -175,12 +203,24 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setPads(top: Float, bottom: Float) {
+        if (kotlin.math.abs(top - topPad) < 1f && kotlin.math.abs(bottom - bottomPad) < 1f) return
+        topPad = top
+        bottomPad = bottom
+        if (!userMoved && viewSize.width > 0 && viewSize.height > 0) fit()
+    }
+
+    private fun visTop(): Float = if (topPad > 0f) topPad else 72f * density
+    private fun visBottom(): Float =
+        viewSize.height - max(if (bottomPad > 0f) bottomPad else 110f * density, panelPad)
+
     fun fit() {
         val vw = viewSize.width.toFloat()
         val vh = viewSize.height.toFloat()
         if (vw <= 0f || vh <= 0f) return
-        val top = 72f * density
-        val bottom = 110f * density
+        userMoved = false
+        val top = visTop()
+        val bottom = if (bottomPad > 0f) bottomPad else 110f * density
         val availW = vw - 40f * density
         val availH = vh - top - bottom
         val z = min(availW / board.w, availH / board.h).coerceIn(0.1f, 4f)
@@ -189,22 +229,56 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun zoomPan(centroid: Offset, zoomChange: Float, panChange: Offset) {
+        userMoved = true
         val nz = (zoom * zoomChange).coerceIn(0.1f, 8f)
         val k = nz / zoom
         pan = centroid - (centroid - pan) * k + panChange
         zoom = nz
     }
 
+    fun panBy(d: Offset) {
+        userMoved = true
+        pan = pan + d
+    }
+
+    /** Where the pan must go so the selection is not hidden behind the style card, or null if already visible. */
+    fun revealTarget(): Offset? {
+        val sel = selectedNodes.filter { it.visible }
+        if (sel.isEmpty() || viewSize.height == 0) return null
+        var minX = Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        sel.forEach { n ->
+            cornersScreen(n).forEach {
+                minX = min(minX, it.x); minY = min(minY, it.y)
+                maxX = max(maxX, it.x); maxY = max(maxY, it.y)
+            }
+        }
+        val m = 14f * density
+        val top = visTop() + m
+        val bottom = viewSize.height - max(bottomPad, panelPad) - m
+        var dy = 0f
+        if (maxY > bottom) dy = bottom - maxY
+        if (minY + dy < top) dy = top - minY
+        var dx = 0f
+        val right = viewSize.width - m
+        if (maxX > right) dx = right - maxX
+        if (minX + dx < m) dx = m - minX
+        return if (abs(dx) < 1f && abs(dy) < 1f) null else pan + Offset(dx, dy)
+    }
+
     fun toWorld(p: Offset): Offset = (p - pan) / zoom
     fun toScreen(p: Offset): Offset = p * zoom + pan
 
     private fun viewCenterWorld(): Offset {
-        val c = toWorld(Offset(viewSize.width / 2f, viewSize.height * 0.42f))
+        val cy = (visTop() + visBottom()) / 2f
+        val c = toWorld(Offset(viewSize.width / 2f, cy))
         return Offset(c.x.coerceIn(0f, board.w), c.y.coerceIn(0f, board.h))
     }
 
     // ---------------------------------------------------------------- adding
-    private val palette = listOf(0xFF7C5CFF, 0xFFEC4899, 0xFFF97316, 0xFF22C55E, 0xFF06B6D4, 0xFF3B82F6)
+    private val palette = listOf(0xFF00BEAC, 0xFFEC4899, 0xFFF97316, 0xFF22C55E, 0xFF06B6D4, 0xFF3B82F6)
         .map { it.toInt() }
 
     private fun nextName(base: String) = "$base ${nodes.count { it.name.startsWith(base) } + 1}"
@@ -418,11 +492,105 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------------------------------------------------------------- gestures
-    fun beginTransform() = discrete()
-    fun endTransform() = scheduleSave()
+    fun beginTransform() {
+        discrete()
+        interacting = true
+        dragStart = selectedNodes.filter { !it.locked }.associateBy { it.id }
+        dragRaw = Offset.Zero
+        guides = emptyList()
+    }
 
+    fun endTransform() {
+        interacting = false
+        guides = emptyList()
+        dragStart = emptyMap()
+        scheduleSave()
+    }
+
+    private fun boundsOf(n: Node): Bounds {
+        val c = Offset(n.x + n.w / 2f, n.y + n.h / 2f)
+        var minX = Float.MAX_VALUE
+        var minY = Float.MAX_VALUE
+        var maxX = -Float.MAX_VALUE
+        var maxY = -Float.MAX_VALUE
+        for (sx in floatArrayOf(-1f, 1f)) for (sy in floatArrayOf(-1f, 1f)) {
+            val p = c + rotPt(sx * n.w / 2f, sy * n.h / 2f, n.rotation)
+            minX = min(minX, p.x); minY = min(minY, p.y)
+            maxX = max(maxX, p.x); maxY = max(maxY, p.y)
+        }
+        return Bounds(minX, minY, maxX, maxY)
+    }
+
+    /** Moves the selection by a world-space delta, snapping to other items / the artboard and publishing guides. */
     fun moveSelection(dx: Float, dy: Float) {
-        nodes = nodes.map { if (it.id in selection && !it.locked) it.copy(x = it.x + dx, y = it.y + dy) else it }
+        val start = dragStart
+        if (start.isEmpty()) return
+        dragRaw += Offset(dx, dy)
+        var snapX = 0f
+        var snapY = 0f
+        var newGuides: List<Guide> = emptyList()
+
+        if (snapEnabled) {
+            val boxes = start.values.map { boundsOf(it) }
+            val l0 = boxes.minOf { it.l } + dragRaw.x
+            val r0 = boxes.maxOf { it.r } + dragRaw.x
+            val t0 = boxes.minOf { it.t } + dragRaw.y
+            val b0 = boxes.maxOf { it.b } + dragRaw.y
+            val sel = Bounds(l0, t0, r0, b0)
+
+            val xT = ArrayList<SnapTarget>()
+            val yT = ArrayList<SnapTarget>()
+            val boardBox = Bounds(0f, 0f, board.w, board.h)
+            for (v in floatArrayOf(0f, board.w / 2f, board.w)) xT.add(SnapTarget(v, boardBox))
+            for (v in floatArrayOf(0f, board.h / 2f, board.h)) yT.add(SnapTarget(v, boardBox))
+            for (n in nodes) {
+                if (n.id in selection || !n.visible) continue
+                val b = boundsOf(n)
+                xT.add(SnapTarget(b.l, b)); xT.add(SnapTarget(b.cx, b)); xT.add(SnapTarget(b.r, b))
+                yT.add(SnapTarget(b.t, b)); yT.add(SnapTarget(b.cy, b)); yT.add(SnapTarget(b.b, b))
+            }
+
+            val thr = 7f * density / zoom
+            val ax = floatArrayOf(sel.l, sel.cx, sel.r)
+            val ay = floatArrayOf(sel.t, sel.cy, sel.b)
+            var bestX = Float.MAX_VALUE
+            for (t in xT) for (a in ax) {
+                val d = t.pos - a
+                if (abs(d) <= thr && abs(d) < abs(bestX)) bestX = d
+            }
+            var bestY = Float.MAX_VALUE
+            for (t in yT) for (a in ay) {
+                val d = t.pos - a
+                if (abs(d) <= thr && abs(d) < abs(bestY)) bestY = d
+            }
+            if (bestX != Float.MAX_VALUE) snapX = bestX
+            if (bestY != Float.MAX_VALUE) snapY = bestY
+
+            // build guides for everything that now lines up
+            val fin = Bounds(sel.l + snapX, sel.t + snapY, sel.r + snapX, sel.b + snapY)
+            val eps = 1f * density / zoom
+            val out = ArrayList<Guide>()
+            fun add(vertical: Boolean, pos: Float, from: Float, to: Float) {
+                val i = out.indexOfFirst { it.vertical == vertical && abs(it.pos - pos) < 0.01f }
+                if (i >= 0) {
+                    val o = out[i]
+                    out[i] = Guide(vertical, pos, min(o.from, from), max(o.to, to))
+                } else out.add(Guide(vertical, pos, from, to))
+            }
+            val fx = floatArrayOf(fin.l, fin.cx, fin.r)
+            val fy = floatArrayOf(fin.t, fin.cy, fin.b)
+            for (t in xT) for (a in fx) if (abs(t.pos - a) <= eps) add(true, t.pos, min(fin.t, t.box.t), max(fin.b, t.box.b))
+            for (t in yT) for (a in fy) if (abs(t.pos - a) <= eps) add(false, t.pos, min(fin.l, t.box.l), max(fin.r, t.box.r))
+            newGuides = out
+        }
+
+        val ox = dragRaw.x + snapX
+        val oy = dragRaw.y + snapY
+        nodes = nodes.map {
+            val st = start[it.id]
+            if (st != null) it.copy(x = st.x + ox, y = st.y + oy) else it
+        }
+        guides = newGuides
     }
 
     fun replaceNode(n: Node) {

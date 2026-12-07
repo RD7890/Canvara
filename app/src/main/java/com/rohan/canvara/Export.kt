@@ -76,29 +76,38 @@ object Exporter {
         else -> "Roboto, 'Helvetica Neue', Arial, sans-serif"
     }
 
+    /** Board colour flattened over white, used as the page colour so the design fills the screen seamlessly. */
+    private fun flatHex(c: Int): String {
+        val a = alpha(c)
+        fun ch(v: Int) = (v * a + 255f * (1f - a)).toInt().coerceIn(0, 255)
+        return String.format(Locale.US, "#%02X%02X%02X", ch((c shr 16) and 0xFF), ch((c shr 8) and 0xFF), ch(c and 0xFF))
+    }
+
     fun buildHtml(nodes: List<Node>, board: Artboard): String {
+        val page = flatHex(board.color)
         val sb = StringBuilder()
         sb.append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-        sb.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n")
+        sb.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n")
+        sb.append("<meta name=\"theme-color\" content=\"$page\">\n")
         sb.append("<title>Canvara design</title>\n<style>\n")
         usedFonts(nodes).forEach {
             sb.append("@font-face{font-family:'${cssFamily(it)}';src:url('fonts/$it');}\n")
         }
-        sb.append("html,body{margin:0;background:#14161c;}\n")
-        sb.append(".stage{display:flex;justify-content:center;padding:24px;}\n")
-        sb.append("svg{max-width:100%;height:auto;display:block;box-shadow:0 12px 48px rgba(0,0,0,.45);}\n")
-        sb.append("</style>\n</head>\n<body>\n<div class=\"stage\">\n")
+        // Full-screen: no margins, no padding, no frame. The SVG covers the whole viewport.
+        sb.append("html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$page;}\n")
+        sb.append("svg{position:fixed;top:0;left:0;width:100vw;height:100vh;display:block;}\n")
+        sb.append("@supports(height:100dvh){svg{height:100dvh;}}\n")
+        sb.append("</style>\n</head>\n<body>\n")
         sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${f(board.w)} ${f(board.h)}\" ")
-        sb.append("width=\"${f(board.w)}\" height=\"${f(board.h)}\">\n")
+        sb.append("preserveAspectRatio=\"xMidYMid meet\">\n")
 
         val defs = StringBuilder()
         val body = StringBuilder()
         nodes.forEach { nodeSvg(it, body, defs) }
         sb.append("<defs>\n<clipPath id=\"board\"><rect width=\"${f(board.w)}\" height=\"${f(board.h)}\"/></clipPath>\n")
         sb.append(defs).append("</defs>\n")
-        sb.append("<rect width=\"${f(board.w)}\" height=\"${f(board.h)}\" fill=\"${hex(board.color)}\"")
-        if (alpha(board.color) < 1f) sb.append(" fill-opacity=\"${f(alpha(board.color))}\"")
-        sb.append("/>\n<g clip-path=\"url(#board)\">\n").append(body).append("</g>\n</svg>\n</div>\n</body>\n</html>\n")
+        sb.append("<rect width=\"${f(board.w)}\" height=\"${f(board.h)}\" fill=\"$page\"")
+        sb.append("/>\n<g clip-path=\"url(#board)\">\n").append(body).append("</g>\n</svg>\n</body>\n</html>\n")
         return sb.toString()
     }
 

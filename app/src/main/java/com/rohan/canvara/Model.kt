@@ -6,9 +6,9 @@ enum class Kind { RECT, ELLIPSE, TRIANGLE, POLYGON, STAR, TEXT, ICON }
 
 data class Fill(
     val enabled: Boolean = true,
-    val color: Int = 0xFF7C5CFF.toInt(),
+    val color: Int = 0xFF00BEAC.toInt(),
     val gradient: Boolean = false,
-    val color2: Int = 0xFFFF5FA2.toInt(),
+    val color2: Int = 0xFF63DCD0.toInt(),
     val angle: Float = 45f,
 )
 
@@ -92,6 +92,6 @@ val BOARD_PRESETS = listOf(
 )
 
 val SWATCHES = listOf(
-    0xFF7C5CFF, 0xFFEC4899, 0xFFF97316, 0xFFFACC15, 0xFF22C55E, 0xFF06B6D4,
+    0xFF00BEAC, 0xFFEC4899, 0xFFF97316, 0xFFFACC15, 0xFF22C55E, 0xFF06B6D4,
     0xFF3B82F6, 0xFFFFFFFF, 0xFF9CA3AF, 0xFF111827, 0xFF000000, 0x00000000L,
 ).map { it.toInt() }

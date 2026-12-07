@@ -82,17 +82,17 @@ private suspend fun PointerInputScope.canvasGestures(vm: EditorViewModel) {
                                 if (!vm.groupPick && selectedOnStart) {
                                     vm.moveSelection(delta.x / vm.zoom, delta.y / vm.zoom)
                                 } else {
-                                    vm.pan = vm.pan + delta
+                                    vm.panBy(delta)
                                 }
                             }
                             is Hit.Corner -> {
-                                if (base != null) vm.resizeCorner(base, hit.idx, ch.position) else vm.pan = vm.pan + delta
+                                if (base != null) vm.resizeCorner(base, hit.idx, ch.position) else vm.panBy(delta)
                             }
                             Hit.Rotate -> {
-                                if (base != null) vm.rotateTo(base, ch.position) else vm.pan = vm.pan + delta
+                                if (base != null) vm.rotateTo(base, ch.position) else vm.panBy(delta)
                             }
                             Hit.None -> {
-                                vm.pan = vm.pan + delta
+                                vm.panBy(delta)
                             }
                         }
                         ch.consume()
@@ -145,6 +145,7 @@ private fun DrawScope.drawEditor(vm: EditorViewModel) {
     }
     drawRect(Pal.line, topLeft, boardSize, style = Stroke(1.dp.toPx()))
     drawSelection(vm)
+    drawGuides(vm)
 }
 
 private fun quad(vm: EditorViewModel, n: Node): Path {
@@ -204,5 +205,23 @@ private fun DrawScope.drawSelection(vm: EditorViewModel) {
             Size(maxX - minX + pad * 2, maxY - minY + pad * 2),
             style = dash,
         )
+    }
+}
+
+private fun DrawScope.drawGuides(vm: EditorViewModel) {
+    val g = vm.guides
+    if (g.isEmpty()) return
+    val sw = 1.3.dp.toPx()
+    val r = 3.5.dp.toPx()
+    fun cross(c: Offset) {
+        drawLine(Pal.guide, c + Offset(-r, -r), c + Offset(r, r), sw)
+        drawLine(Pal.guide, c + Offset(-r, r), c + Offset(r, -r), sw)
+    }
+    g.forEach { gd ->
+        val a = if (gd.vertical) vm.toScreen(Offset(gd.pos, gd.from)) else vm.toScreen(Offset(gd.from, gd.pos))
+        val b = if (gd.vertical) vm.toScreen(Offset(gd.pos, gd.to)) else vm.toScreen(Offset(gd.to, gd.pos))
+        drawLine(Pal.guide, a, b, sw)
+        cross(a)
+        cross(b)
     }
 }
