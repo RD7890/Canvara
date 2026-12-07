@@ -102,6 +102,7 @@ jobs:
             curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip
             unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
             mkdir -p /tmp/wrap
+            touch /tmp/wrap/settings.gradle.kts
             (cd /tmp/wrap && /tmp/gradle-dist/gradle-8.13/bin/gradle wrapper --gradle-version 8.13 --distribution-type bin --no-daemon)
             cp -r /tmp/wrap/gradlew /tmp/wrap/gradlew.bat /tmp/wrap/gradle "$GITHUB_WORKSPACE"/
           fi
