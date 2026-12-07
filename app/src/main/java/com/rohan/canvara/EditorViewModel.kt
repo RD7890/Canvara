@@ -387,6 +387,20 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         scheduleSave()
     }
 
+    /** Moves layer [id] to the z-position currently held by [targetId]. */
+    fun moveLayerTo(id: Long, targetId: Long) {
+        if (id == targetId) return
+        val l = nodes.toMutableList()
+        val from = l.indexOfFirst { it.id == id }
+        val to = l.indexOfFirst { it.id == targetId }
+        if (from < 0 || to < 0) return
+        discrete()
+        val n = l.removeAt(from)
+        l.add(to, n)
+        nodes = l
+        scheduleSave()
+    }
+
     fun centerSelection(horizontal: Boolean) {
         val sel = selectedNodes
         if (sel.isEmpty()) return

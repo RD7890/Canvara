@@ -87,19 +87,19 @@ object Exporter {
         val page = flatHex(board.color)
         val sb = StringBuilder()
         sb.append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
-        sb.append("<meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\n")
+        sb.append("<meta name=\"viewport\" content=\"width=${f(board.w)}\">\n")
         sb.append("<meta name=\"theme-color\" content=\"$page\">\n")
         sb.append("<title>Canvara design</title>\n<style>\n")
         usedFonts(nodes).forEach {
             sb.append("@font-face{font-family:'${cssFamily(it)}';src:url('fonts/$it');}\n")
         }
         // Full-screen: no margins, no padding, no frame. The SVG covers the whole viewport.
-        sb.append("html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:$page;}\n")
-        sb.append("svg{position:fixed;top:0;left:0;width:100vw;height:100vh;display:block;}\n")
-        sb.append("@supports(height:100dvh){svg{height:100dvh;}}\n")
+        sb.append("html,body{margin:0;padding:0;background:#fff;}\n")
+        sb.append("body{width:${f(board.w)}px;height:${f(board.h)}px;overflow:hidden;}\n")
+        sb.append("svg{display:block;width:${f(board.w)}px;height:${f(board.h)}px;}\n")
         sb.append("</style>\n</head>\n<body>\n")
-        sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ${f(board.w)} ${f(board.h)}\" ")
-        sb.append("preserveAspectRatio=\"xMidYMid meet\">\n")
+        sb.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${f(board.w)}\" height=\"${f(board.h)}\" viewBox=\"0 0 ${f(board.w)} ${f(board.h)}\" ")
+        sb.append("preserveAspectRatio=\"none\">\n")
 
         val defs = StringBuilder()
         val body = StringBuilder()

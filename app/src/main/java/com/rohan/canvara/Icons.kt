@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import kotlin.math.min
 
+val Display = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.ab_ryzix))
+
 object Pal {
     val bg = Color(0xFF0D0F14)
     val surface = Color(0xFF171A22)
@@ -71,6 +73,7 @@ object UiPaths {
     const val TEXT = "M5 6V4h14v2M12 4v16M9 20h6"
     const val GROUP = "M4 4h10v10H4zM10 10h10v10H10z"
     const val STAR = "M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 16.9 6.6 19.8l1-6.1L3.2 9.4l6.1-.8z"
+    const val GRIP = "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
     const val CLOSE = "M6 6l12 12M18 6L6 18"
     const val CHECK = "M5 12.5l4.5 4.5L19 7.5"
     const val CHEVRON_DOWN = "M6 9l6 6 6-6"

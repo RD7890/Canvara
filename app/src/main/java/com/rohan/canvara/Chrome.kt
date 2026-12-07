@@ -108,7 +108,7 @@ fun EmptyHint(modifier: Modifier = Modifier) {
         label = "bob",
     )
     Column(modifier.padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Start designing", color = Pal.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Start designing", color = Pal.text, fontSize = 22.sp, fontFamily = Display)
         Text(
             "Tap the + at the bottom right to add a shape, text or an icon. Pinch to zoom, drag empty space to pan.",
             color = Pal.dim,

@@ -1,6 +1,12 @@
 package com.rohan.canvara
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
@@ -73,7 +79,7 @@ fun SheetFrame(title: String, onClose: () -> Unit, tall: Boolean, content: @Comp
                     Box(Modifier.width(38.dp).height(4.dp).clip(RoundedCornerShape(50)).background(Pal.line))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, color = Pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(title, color = Pal.text, fontSize = 18.sp, fontFamily = Display, modifier = Modifier.weight(1f))
                     IconBtn(UiPaths.CLOSE, onClose)
                 }
                 content()
@@ -241,27 +247,29 @@ fun LayersPanel(vm: EditorViewModel, visible: Boolean, onClose: () -> Unit) {
         enter = slideInHorizontally { it },
         exit = slideOutHorizontally { it },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.fillMaxSize().padding(top = 76.dp, bottom = 120.dp, end = 10.dp, start = 40.dp), contentAlignment = Alignment.CenterEnd) {
             Surface(
-                shape = RoundedCornerShape(topStart = 36.dp, bottomStart = 14.dp, topEnd = 14.dp, bottomEnd = 36.dp),
-                color = Pal.surface.copy(alpha = 0.97f),
+                shape = RoundedCornerShape(24.dp),
+                color = Pal.surface.copy(alpha = 0.98f),
                 shadowElevation = 16.dp,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Pal.line),
-                modifier = Modifier.padding(end = 8.dp).width(280.dp).fillMaxHeight(0.6f),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 340.dp).fillMaxHeight(),
             ) {
-                Column(Modifier.padding(top = 14.dp)) {
-                    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Layers", color = Pal.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Column {
+                    Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Layers", color = Pal.text, fontSize = 20.sp, fontFamily = Display)
+                        Text("  ${vm.nodes.size}", color = Pal.dim, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         IconBtn(UiPaths.CLOSE, onClose)
                     }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Pal.line))
                     if (vm.nodes.isEmpty()) {
                         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                             Text("No layers yet", color = Pal.dim, fontSize = 13.sp)
                         }
                     } else {
                         val rows = remember(vm.nodes) { buildRows(vm.nodes) }
-                        LazyColumn(Modifier.padding(horizontal = 8.dp)) {
-                            items(rows.size) { i -> LayerRow(vm, rows[i]) }
+                        LazyColumn(Modifier.padding(horizontal = 8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp)) {
+                            items(rows.size, key = { i -> rows[i].node?.id ?: -(rows[i].groupId ?: 0L) - 1 }) { i -> LayerRow(vm, rows, i) }
                         }
                     }
                 }
@@ -288,21 +296,30 @@ private fun buildRows(nodes: List<Node>): List<LayerItem> {
     return out
 }
 
+private val ROW_H = 48.dp
+
 @Composable
-private fun LayerRow(vm: EditorViewModel, r: LayerItem) {
+private fun LayerRow(vm: EditorViewModel, all: List<LayerItem>, index: Int) {
+    val r = all[index]
     val n = r.node
     val ids = if (n != null) listOf(n.id) else r.members.map { it.id }
     val selected = ids.all { it in vm.selection } && ids.isNotEmpty()
     val picked = vm.groupPick && ids.all { it in vm.pickSet }
-    val indent = if (n != null && r.groupId != null) 22.dp else 0.dp
+    val indent = if (n != null && r.groupId != null) 18.dp else 0.dp
     val visible = (if (n != null) listOf(n) else r.members).all { it.visible }
     val locked = (if (n != null) listOf(n) else r.members).all { it.locked }
+    var dragY by remember { mutableStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { ROW_H.toPx() }
     Row(
         Modifier
             .fillMaxWidth()
+            .height(ROW_H)
+            .zIndex(if (dragging) 1f else 0f)
+            .graphicsLayer { translationY = dragY; alpha = if (dragging) 0.92f else 1f }
             .padding(start = indent, top = 2.dp, bottom = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) Pal.accent2.copy(alpha = 0.25f) else if (selected) Pal.accent.copy(alpha = 0.25f) else Color.Transparent)
+            .background(if (dragging) Pal.surface2 else if (picked) Pal.accent2.copy(alpha = 0.25f) else if (selected) Pal.accent.copy(alpha = 0.25f) else Color.Transparent)
             .clickable {
                 if (vm.groupPick) {
                     ids.forEach { vm.togglePick(it) }
@@ -311,33 +328,63 @@ private fun LayerRow(vm: EditorViewModel, r: LayerItem) {
                 } else {
                     vm.selectFromCanvas(ids.first())
                 }
-            }
-            .padding(start = 10.dp),
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // drag handle (layers only)
+        if (n != null) {
+            Box(
+                Modifier
+                    .width(34.dp)
+                    .fillMaxHeight()
+                    .pointerInput(n.id) {
+                        detectDragGestures(
+                            onDragStart = { dragging = true },
+                            onDrag = { change, amt -> change.consume(); dragY += amt.y },
+                            onDragEnd = {
+                                val steps = Math.round(dragY / rowPx)
+                                val t = (index + steps).coerceIn(0, all.size - 1)
+                                val tr = all[t]
+                                val targetId = tr.node?.id ?: tr.members.firstOrNull()?.id
+                                dragging = false; dragY = 0f
+                                if (targetId != null && t != index) vm.moveLayerTo(n.id, targetId)
+                            },
+                            onDragCancel = { dragging = false; dragY = 0f },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) { UiIcon(UiPaths.GRIP, Pal.dim, 20.dp) }
+        } else {
+            Spacer(Modifier.width(34.dp))
+        }
         val glyph = when {
             n == null -> UiPaths.GROUP
             n.kind == Kind.TEXT -> UiPaths.TEXT
             n.kind == Kind.ICON -> UiPaths.STAR
             else -> UiPaths.PLUS
         }
-        if (n != null && n.kind != Kind.TEXT && n.kind != Kind.ICON) {
-            val node = Node(0, n.kind, "", 0f, 0f, 18f, 18f, sides = n.sides, innerRatio = n.innerRatio)
-            val d = Geometry.nodeD(node)
-            val path = remember(d) { PathCache.get(d).asComposePath() }
-            Canvas(Modifier.size(18.dp)) {
-                drawContext.canvas.save()
-                drawContext.canvas.scale(size.minDimension / 18f, size.minDimension / 18f)
-                drawPath(path, Pal.text.copy(alpha = 0.9f))
-                drawContext.canvas.restore()
+        Box(
+            Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Pal.surface2),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (n != null && n.kind != Kind.TEXT && n.kind != Kind.ICON) {
+                val node = Node(0, n.kind, "", 0f, 0f, 18f, 18f, sides = n.sides, innerRatio = n.innerRatio)
+                val d = Geometry.nodeD(node)
+                val path = remember(d) { PathCache.get(d).asComposePath() }
+                Canvas(Modifier.size(16.dp)) {
+                    drawContext.canvas.save()
+                    drawContext.canvas.scale(size.minDimension / 18f, size.minDimension / 18f)
+                    drawPath(path, Pal.text.copy(alpha = 0.9f))
+                    drawContext.canvas.restore()
+                }
+            } else {
+                UiIcon(glyph, Pal.text, 16.dp)
             }
-        } else {
-            UiIcon(glyph, Pal.text, 18.dp)
         }
         Text(
             if (n != null) n.name else "Group (${r.members.size})",
             color = if (visible) Pal.text else Pal.dim,
-            fontSize = 13.sp,
+            fontSize = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
@@ -353,7 +400,7 @@ fun ExportDialog(onClose: () -> Unit, onExport: (zip: Boolean, scale: Float) -> 
     Dialog(onDismissRequest = onClose) {
         Surface(shape = RoundedCornerShape(24.dp), color = Pal.surface) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Export", color = Pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Export", color = Pal.text, fontSize = 18.sp, fontFamily = Display, fontWeight = FontWeight.Normal)
                 Label("Image scale")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1f, 2f, 3f).forEach { s -> Chip("${s.toInt()}x", scale == s) { scale = s } }
@@ -377,7 +424,7 @@ fun ExportDialog(onClose: () -> Unit, onExport: (zip: Boolean, scale: Float) -> 
                     contentAlignment = Alignment.Center,
                 ) { Text("Save PNG only", color = Pal.text, fontWeight = FontWeight.Medium) }
                 Text(
-                    "The HTML is a full-screen page: the design fills the whole browser window with no margins or frame. Imported fonts are copied to a fonts folder in the ZIP.",
+                    "The HTML has a fixed width and height equal to your canvas size (no scaling). Imported fonts are copied to a fonts folder in the ZIP.",
                     color = Pal.dim,
                     fontSize = 11.sp,
                 )
@@ -391,7 +438,7 @@ fun BoardDialog(vm: EditorViewModel, onAbout: () -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Surface(shape = RoundedCornerShape(24.dp), color = Pal.surface) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Canvas", color = Pal.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text("Canvas", color = Pal.text, fontSize = 18.sp, fontFamily = Display, fontWeight = FontWeight.Normal)
                 Label("Size")
                 BOARD_PRESETS.forEach { (name, w, h) ->
                     val on = vm.board.w == w && vm.board.h == h
@@ -435,9 +482,9 @@ fun AboutDialog(onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Surface(shape = RoundedCornerShape(24.dp), color = Pal.surface) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Canvara", color = Pal.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Canvara", color = Pal.text, fontSize = 22.sp, fontFamily = Display)
                 Text("Design app screens on your phone.", color = Pal.dim, fontSize = 13.sp)
-                Text("Icons", color = Pal.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text("Icons", color = Pal.text, fontSize = 14.sp, fontFamily = Display, fontWeight = FontWeight.Normal, modifier = Modifier.padding(top = 8.dp))
                 Text(
                     "Phosphor Icons, MIT License, Copyright (c) Phosphor Icons.\n" +
                         "Font Awesome Free icons by Fonticons, Inc., licensed CC BY 4.0 (fontawesome.com/license/free).",

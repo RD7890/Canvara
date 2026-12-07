@@ -129,8 +129,8 @@ fun SplashOverlay(onDone: () -> Unit) {
                     Text(
                         ch.toString(),
                         color = if (i >= 4) Pal.accent else Pal.text,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = Display,
+                        fontSize = 44.sp,
                         letterSpacing = 1.sp,
                         modifier = Modifier.graphicsLayer {
                             val q = easeOutCubic(((title.value - i * 0.07f) / 0.5f).coerceIn(0f, 1f))
