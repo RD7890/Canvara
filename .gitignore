@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+/local.properties
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+# generated at build time by scripts/build_icon_packs.py
+/app/src/main/assets/icons/*.json
+# never commit signing material
+/signing/
+*.jks
+*.keystore
